@@ -43,7 +43,7 @@ esac
 
 ALL_DOWNLOADERS="$WAVE1_PEERS $WAVE2_PEERS"
 LOGS="$ROOT/demo_logs"
-T0="$(date +%s.%N)"
+T0="$(date +%s.%N)" # start time; T0_US below is the same moment in microseconds
 PIDS=()       # every process we start, for cleanup
 TRACKER_PID=""
 declare -A PEER_PID
@@ -55,9 +55,24 @@ event() { printf '[%6ss] ===== %s\n' "$(elapsed)" "$*" | tee -a "$LOGS/all.log";
 
 # Prefix each line of a process's output with the elapsed time, show it,
 # and keep a copy in its own log file and in all.log
+# (pure bash, so it also runs on machines without Perl modules installed)
+now_us() { # current time in microseconds, stored in NOW_US
+    if [[ -n "${EPOCHREALTIME:-}" ]]; then
+        NOW_US="${EPOCHREALTIME/[.,]/}"
+    else
+        NOW_US="$(date +%s%6N)" # bash older than 5.0
+    fi
+}
+now_us
+T0_US="$NOW_US"
+T0="${T0_US:0:${#T0_US}-6}.${T0_US:${#T0_US}-6}" # same start time, in seconds
 stamp() {
-    perl -MTime::HiRes=time -ne 'BEGIN { $| = 1 } printf "[%6.1fs] %s", time - '"$T0"', $_' |
-        tee -a "$LOGS/$1.log" "$LOGS/all.log"
+    local line tenths
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        now_us
+        tenths=$(((NOW_US - T0_US) / 100000))
+        printf '[%4d.%ds] %s\n' $((tenths / 10)) $((tenths % 10)) "$line"
+    done | tee -a "$LOGS/$1.log" "$LOGS/all.log"
 }
 
 sleep_until() {
