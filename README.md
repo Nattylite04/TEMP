@@ -7,7 +7,6 @@ segments from several peers at once, while sharing what they already have.
 ## Build
 
 Requirements (Ubuntu / WSL): `sudo apt install -y build-essential libssl-dev`
-(the demo script also uses `perl`, which Ubuntu includes).
 
 ```bash
 make            # builds ./tracker and copies the peer program into peer1/ .. peer13/
@@ -19,10 +18,34 @@ make clean      # removes binaries, logs, caches, tracker files and demo files
 | Command | What it shows | Time |
 | --- | --- | --- |
 | `make test` | 1 seed, 2 downloaders with 4 threads each, MD5 match, `<GET invalid>` for a 2048-byte chunk | ~5 s |
-| `make demo` | Final demo, spec timeline exactly (see below) | 3 min |
+| `make demo` | Scripted spec timeline, 13 peers (see below) | 3 min |
 | `make demo-complete` | Same timeline with a 4.5 MB large file, so every peer finishes | ~2.5 min |
 
-## Final demo (`make demo`)
+## In-class demo: four machines
+
+One tracker and three peers, each on its own machine, with commands typed live.
+`FourMachineDemoGuide.pdf` has the full setup (WSL networking, firewall, practice
+run, 5-minute script). Run one line per machine, tracker first:
+
+```bash
+bash run_live_demo.sh tracker               # machine 1
+bash run_live_demo.sh peer 1 <TRACKER_IP>   # machine 2, shares notes_small.txt (50 KB)
+bash run_live_demo.sh peer 2 <TRACKER_IP>   # machine 3, shares video_large.bin (4.5 MB)
+bash run_live_demo.sh peer 3 <TRACKER_IP>   # machine 4, shares photo_medium.bin (1 MB)
+bash run_live_demo.sh check <TRACKER_IP>    # second terminal on each peer machine: must say READY
+```
+
+Every peer uploads as well as downloads, so **all four machines need their ports open**
+(step 3 under "Two machines"). Each start removes old tracker files and old downloads of
+the demo files, registers the peer's own file, and prints commands ready to type with the
+right addresses. To restart without that reset, use `./tracker` or `cd peerN && ./peer`.
+Settings are in `demo_live.cfg`.
+
+## Scripted spec timeline (`make demo`)
+
+This runs up to 13 peers on one or two machines. It is for testing; it does not meet the
+in-class requirement of four machines.
+
 
 `run_final_demo.sh` reads `demo.cfg` (one config file for every value, as the
 spec allows), writes each peer's config files, then runs the spec timeline:
@@ -65,7 +88,7 @@ cd peer1 && ./peer        # one long-running peer; type commands at the prompt
 
 Angle brackets are optional (`<REQ LIST>` works too). Ctrl-C prints `PeerN terminated`.
 
-## Two machines
+## Two machines (scripted timeline)
 
 Machine A runs the tracker and the two seeds; machine B runs peers 3-13.
 
@@ -107,7 +130,7 @@ run `./tracker` and `cd peer1 && ./peer` (then `share somefile`) on A, and
 | `peerN/clientThreadConfig.cfg` | tracker port, tracker IP, updatetracker interval in seconds (900) |
 | `peerN/serverThreadConfig.cfg` | this peer's listening port, shared folder |
 | `peerN/transferConfig.cfg` | optional: `segment_size`, `threads`, `retry_seconds`, `upload_delay_ms` |
-| `demo.cfg`, `demo_complete.cfg` | final demo settings (the script writes the files above from them) |
+| `demo.cfg`, `demo_complete.cfg`, `demo_live.cfg` | demo settings (the demo scripts write the files above from them) |
 
 ## Design
 
@@ -153,4 +176,3 @@ moment is safe.
 - **OpenSSL libcrypto** (EVP MD5 functions) for checksums: https://www.openssl.org/docs/man3.0/man3/EVP_DigestInit.html
 - **POSIX threads and BSD sockets** (glibc).
 - Socket patterns follow *Beej's Guide to Network Programming*: https://beej.us/guide/bgnet/
-- **perl** (Ubuntu default install) prints the elapsed time in the demo script's output.

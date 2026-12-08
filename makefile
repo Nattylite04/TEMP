@@ -7,6 +7,7 @@
 #   make demo-seeds TRACKER_IP=<this machine's IP>         two machines: machine A
 #   make demo-downloaders TRACKER_IP=<machine A's IP>      two machines: machine B
 #   make demo-complete-seeds / demo-complete-downloaders   same, 4.5 MB large file
+#   (in-class demo, four machines: bash run_live_demo.sh, see README)
 #   make configs TRACKER_IP=<ip> [TRACKER_PORT=3490]       point every peer at a tracker
 #   make clean           remove binaries, logs, caches, tracker files, demo files
 #   make submission NAME=Last1_Last2_Last3_Last4           zip sources for Canvas
@@ -21,7 +22,7 @@ PEER_BINS  := $(addsuffix /peer,$(PEER_DIRS))
 
 TRACKER_IP   ?= 127.0.0.1
 TRACKER_PORT ?= 3490
-DEMO_FILES   := notes_small.txt video_large.bin
+DEMO_FILES   := notes_small.txt video_large.bin photo_medium.bin
 
 .PHONY: all test demo demo-complete demo-seeds demo-downloaders \
 	demo-complete-seeds demo-complete-downloaders configs clean submission
@@ -81,8 +82,9 @@ submission: clean
 	@test -n "$(NAME)" || { echo "usage: make submission NAME=Last1_Last2_Last3_Last4"; exit 1; }
 	rm -rf $(NAME) $(NAME).zip
 	mkdir -p $(NAME)/torrents
-	cp -r engine makefile sconfig demo.cfg demo_complete.cfg run_final_demo.sh \
-		run_quick_test.sh README.md $(PEER_DIRS) $(NAME)/
+	cp -r engine makefile sconfig demo.cfg demo_complete.cfg demo_live.cfg \
+		run_final_demo.sh run_live_demo.sh run_quick_test.sh \
+		README.md FourMachineDemoGuide.pdf $(PEER_DIRS) $(NAME)/
 	-cp docs/*.pdf $(NAME)/ 2>/dev/null
 	zip -qr $(NAME).zip $(NAME)
 	rm -rf $(NAME)
