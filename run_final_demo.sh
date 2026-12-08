@@ -90,7 +90,7 @@ cleanup() {
 trap 'cleanup; exit 130' INT TERM
 
 # ---------------------------------------------------------------- setup
-make -s all || exit 1
+make -s all PEER_COUNT=13 || exit 1 # also creates peer4/ .. peer13/
 rm -rf "$LOGS"
 mkdir -p "$LOGS" torrents
 

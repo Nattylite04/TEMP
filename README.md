@@ -9,7 +9,7 @@ segments from several peers at once, while sharing what they already have.
 Requirements (Ubuntu / WSL): `sudo apt install -y build-essential libssl-dev`
 
 ```bash
-make            # builds ./tracker and copies the peer program into peer1/ .. peer13/
+make            # builds ./tracker and copies the peer program into peer1/ .. peer3/
 make clean      # removes binaries, logs, caches, tracker files and demo files
 ```
 
@@ -43,7 +43,8 @@ Settings are in `demo_live.cfg`.
 
 ## Scripted spec timeline (`make demo`)
 
-This runs up to 13 peers on one or two machines. It is for testing; it does not meet the
+This runs up to 13 peers on one or two machines. It creates `peer4/` to `peer13/` when it
+starts, and `make clean` removes them. It is for testing; it does not meet the
 in-class requirement of four machines.
 
 

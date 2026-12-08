@@ -1,6 +1,6 @@
 # CS4390 P2P file sharing - build and run targets
 #
-#   make                 build ./tracker and the peer program into peer1/ .. peer13/
+#   make                 build ./tracker and the peer program into peer1/ .. peer3/
 #   make test            quick self-check (1 seed, 2 downloaders, bad chunk size)
 #   make demo            final demo, exact spec timeline (see README)
 #   make demo-complete   final demo with a 5 MB large file, so every download finishes
@@ -16,7 +16,10 @@ CC     = gcc
 CFLAGS = -std=gnu11 -O2 -Wall -Wextra -pthread
 LIBS   = -lcrypto -pthread
 
-PEER_COUNT := 13
+PEER_COUNT := 3
+# peer4/ .. peer13/ exist only while the scripted 13-peer timeline is used:
+# run_final_demo.sh creates them and "make clean" removes them
+EXTRA_DIRS := $(addprefix peer,$(shell seq 4 13))
 PEER_DIRS  := $(addprefix peer,$(shell seq 1 $(PEER_COUNT)))
 PEER_BINS  := $(addsuffix /peer,$(PEER_DIRS))
 
@@ -72,7 +75,7 @@ configs:
 
 clean:
 	rm -f tracker $(PEER_BINS)
-	rm -rf demo_logs $(addsuffix /cache,$(PEER_DIRS))
+	rm -rf demo_logs $(EXTRA_DIRS) $(addsuffix /cache,$(PEER_DIRS))
 	rm -f torrents/*.track
 	rm -f $(foreach d,$(PEER_DIRS),$(addprefix $(d)/shared/,$(DEMO_FILES)))
 
