@@ -173,6 +173,9 @@ table([
     ["Peer2", c("GET notes_small.txt.track"), "A quick download in the other direction."],
     ["Any peer", c("updatetracker ...") + "<br/>(copy the printed line)",
      "The reply is \"updatetracker FILE succ\", and the tracker window shows the request."],
+    ["Tracker", c("peers"),
+     "Lists each peer with its address, first connection and last request. New peers are also announced "
+     "with \"&gt;&gt;&gt; PeerN CONNECTED\"."],
 ], [.12, .34, .54])
 H2("If the TA picks the command")
 table([

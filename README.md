@@ -89,6 +89,12 @@ cd peer1 && ./peer        # one long-running peer; type commands at the prompt
 
 Angle brackets are optional (`<REQ LIST>` works too). Ctrl-C prints `PeerN terminated`.
 
+In the tracker window, type `peers` to list every peer that has contacted the tracker since
+it started, with its address, first connection and last request. New peers are also announced
+as they arrive (`>>> Peer2 CONNECTED at ...`), and every tracker line starts with the time.
+Peers connect only for the length of a request, so the tracker cannot see one quit; its
+"last request" time just stops changing. `PeerN` is worked out from the port (5001 = Peer1).
+
 ## Two machines (scripted timeline)
 
 Machine A runs the tracker and the two seeds; machine B runs peers 3-13.
