@@ -31,9 +31,9 @@ usage() { sed -n '4,13s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 1; }
 
 can_connect() { timeout 3 bash -c 'exec 3<>"/dev/tcp/$0/$1"' "$1" "$2" 2>/dev/null; }
 
-# Print FILE.track as the tracker has it now
-get_track() { # tracker_ip file
-    timeout 5 bash -c 'exec 3<>"/dev/tcp/$0/$1"; printf "<GET %s.track>\n" "$2" >&3; cat <&3' \
+# Send one command to the tracker and print its reply
+ask_tracker() { # tracker_ip command
+    timeout 5 bash -c 'exec 3<>"/dev/tcp/$0/$1"; printf "<%s>\n" "$2" >&3; cat <&3' \
         "$1" "$TRACKER_PORT" "$2" 2>/dev/null
 }
 
@@ -67,7 +67,7 @@ run_tracker() {
 
 # --------------------------------------------------------- machines 2 - 4
 run_peer() {
-    local n="$1" ip="$2" file size port me f known
+    local n="$1" ip="$2" file size port me f known reply
     case "$n" in
         1) file="$SMALL_FILE" size="$SMALL_SIZE" ;;
         2) file="$LARGE_FILE" size="$LARGE_SIZE" ;;
@@ -104,16 +104,18 @@ run_peer() {
 
     # Another machine already registered a different copy of this file (two
     # people started the same peer number, or a laptop was swapped)
-    known="$(get_track "$ip" "$file" | awk '$1 == "MD5:" { print $2 }')"
+    known="$(ask_tracker "$ip" "REQ LIST" | awk -v f="$file" '$2 == f { sub(/>.*/, "", $4); print $4 }')"
     [[ -z "$known" || "$known" == "$(md5sum < "shared/$file" | cut -c1-32)" ]] ||
         die "the tracker has a different $file. Is another machine running peer $n? If not, restart the tracker, then all peers."
 
     export PEER_ADVERTISE_IP="$ADVERTISE_IP"
     clear 2>/dev/null
-    ./peer share "$file" "Shared_by_Peer$n" || die "could not register $file with the tracker"
+    reply="$(./peer share "$file" "Shared_by_Peer$n" 2>&1)" ||
+        die "could not register $file with the tracker: $reply"
+    echo "$reply"
 
     # The address the peer just registered, for the ready-to-type example
-    me="$(get_track "$ip" "$file" | addr_of "$port")"
+    me="$(awk '$2 == "createtracker" && NF == 8 { print $7 }' <<< "$reply")"
     echo
     echo "PEER $n at $me:$port   tracker $ip:$TRACKER_PORT   ready to type:"
     echo "  REQ LIST"
@@ -138,7 +140,7 @@ run_check() {
     for n in 1 2 3; do
         case "$n" in 1) f="$SMALL_FILE" ;; 2) f="$LARGE_FILE" ;; 3) f="$MEDIUM_FILE" ;; esac
         port=$((FIRST_PEER_PORT + n - 1))
-        addr="$(get_track "$ip" "$f" | addr_of "$port")"
+        addr="$(ask_tracker "$ip" "GET $f.track" | addr_of "$port")"
         if [[ -z "$addr" ]]; then
             echo "FAIL  Peer$n    not registered with the tracker yet"
             bad=1

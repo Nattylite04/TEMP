@@ -30,6 +30,23 @@
 #define CONNECT_TIMEOUT_MS 3000 // give up on an unreachable peer after 3 s
 #define IO_TIMEOUT_SEC 15       // a peer that stops answering is dropped
 
+// Screen colors, used only when the output is a terminal (not a log file)
+#define GREEN "\033[1;32m"
+#define RED "\033[1;31m"
+#define PLAIN "\033[0m"
+
+static inline const char *color(const char *code)
+{
+    return isatty(STDOUT_FILENO) ? code : "";
+}
+
+// Empty the terminal window and its scrollback ("clear" command)
+static inline void clear_screen(void)
+{
+    if (isatty(STDOUT_FILENO))
+        printf("\033[H\033[2J\033[3J");
+}
+
 // Make blocking reads/writes on a socket give up after IO_TIMEOUT_SEC,
 // so a peer that hangs cannot block one of our threads forever.
 // TCP_NODELAY sends each small request/reply at once instead of waiting

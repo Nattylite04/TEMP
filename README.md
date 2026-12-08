@@ -59,7 +59,8 @@ spec allows), writes each peer's config files, then runs the spec timeline:
 | end | A table shows every downloader's state for both files, then everything stops. |
 
 Every line on screen is tagged with the elapsed time and the peer, e.g.
-`[ 41.3s] Peer5: downloading 131072 to 262144 bytes of video_large.bin from 127.0.0.1 5002`.
+`[ 41.3s] Peer5: downloading 131072 to 262144 bytes of video_large.bin from 127.0.0.1 5002 (2/72)`,
+where `(2/72)` is the segment number.
 Logs: `demo_logs/all.log`, `demo_logs/peerN.log`, `demo_logs/tracker.log`.
 
 **Spec timing conflict.** The spec asks for a large file that takes at least
@@ -85,13 +86,14 @@ cd peer1 && ./peer        # one long-running peer; type commands at the prompt
 | `createtracker file size desc md5 ip port` | Sent to the tracker exactly as typed |
 | `updatetracker file start end ip port` | Sent to the tracker exactly as typed |
 | `share file [description]` | `createtracker` for a file in `shared/` (computes size and MD5) |
-| `help`, `quit` | |
+| `help`, `clear`, `quit` | `clear` empties the window |
 
 Angle brackets are optional (`<REQ LIST>` works too). Ctrl-C prints `PeerN terminated`.
 
 In the tracker window, type `peers` to list every peer that has contacted the tracker since
 it started, with its address, first connection and last request. New peers are also announced
-as they arrive (`>>> Peer2 CONNECTED at ...`), and every tracker line starts with the time.
+as they arrive (`>>> Peer2 CONNECTED from ...`). Every request is one line: time, peer, command,
+result, and the number of the thread that handled it. `clear` empties the window.
 Peers connect only for the length of a request, so the tracker cannot see one quit; its
 "last request" time just stops changing. `PeerN` is worked out from the port (5001 = Peer1).
 
