@@ -83,6 +83,7 @@ cd peer1 && ./peer        # one long-running peer; type commands at the prompt
 | --- | --- |
 | `REQ LIST` | List the tracker's files |
 | `GET file.track` | Fetch and MD5-check the tracker file, then download `file` in the background |
+| `UPDATE [file]` | `updatetracker` with the byte range, IP and port filled in, for one file or everything this peer has |
 | `createtracker file size desc md5 ip port` | Sent to the tracker exactly as typed |
 | `updatetracker file start end ip port` | Sent to the tracker exactly as typed |
 | `share file [description]` | `createtracker` for a file in `shared/` (computes size and MD5) |

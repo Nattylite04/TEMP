@@ -11,7 +11,7 @@
  *     (one worker thread per connection, max 1024 bytes per request),
  *   - a heartbeat thread that, every refresh period, sends updatetracker
  *     for every shared file and re-checks unfinished downloads,
- *   - a command prompt on stdin (REQ LIST, GET x.track, createtracker,
+ *   - a command prompt on stdin (REQ LIST, GET x.track, UPDATE, createtracker,
  *     updatetracker, share, help, quit) for manual testing,
  *   - one thread per active download, which itself runs N worker threads.
  *
@@ -1454,7 +1454,9 @@ static int run_download(const char *requested)
             color(GREEN), name, size, actual, color(PLAIN));
 
         // Now a full seed for this file
+        pthread_mutex_lock(&adv_lock);
         tracker_update(name, 0, size);
+        pthread_mutex_unlock(&adv_lock);
     }
     else
     {
@@ -1526,9 +1528,74 @@ static void resume_unfinished(const char *why)
 /* Heartbeat                                                           */
 /* ------------------------------------------------------------------ */
 
-// Every refresh period: refresh our tracker entries (complete files and
-// the downloaded part of incomplete ones) so the tracker keeps us listed,
-// and restart any unfinished download that stopped.
+// Send updatetracker for the files we hold: complete ones, and the part we
+// have so far of unfinished ones. only = one file name, or NULL for all.
+// Returns the number of files announced.
+static int announce_files(const char *only)
+{
+    int sent = 0;
+
+    // Files still downloading. adv_lock is held from reading the size until
+    // the tracker has it, so an older size never replaces a newer one.
+    for (int i = 0; i < MAX_DOWNLOADS; ++i)
+    {
+        char name[160] = "";
+        long long have = 0;
+
+        pthread_mutex_lock(&adv_lock);
+        pthread_mutex_lock(&dl_lock);
+        if (downloads[i].used && downloads[i].nseg)
+        {
+            snprintf(name, sizeof(name), "%s", downloads[i].name);
+            have = prefix_bytes(&downloads[i]);
+        }
+        pthread_mutex_unlock(&dl_lock);
+
+        if (have > 0 && (!only || !strcmp(only, name)))
+        {
+            tracker_update(name, 0, have);
+            sent++;
+        }
+        pthread_mutex_unlock(&adv_lock);
+    }
+
+    // Complete files in the shared folder
+    DIR *d = opendir(shared);
+    if (!d)
+        return sent;
+
+    struct dirent *entry;
+    while ((entry = readdir(d)))
+    {
+        // hidden files such as .gitkeep are not shared
+        if (entry->d_name[0] == '.' || !good_name(entry->d_name) ||
+            (only && strcmp(only, entry->d_name)))
+            continue;
+
+        // A cached tracker file means it's still downloading; its size
+        // on disk is pre-allocated, so it isn't announced as complete
+        char path[600], cache_path[300];
+        snprintf(cache_path, sizeof(cache_path),
+                 "cache/%s.track", entry->d_name);
+        if (!access(cache_path, F_OK))
+            continue;
+
+        snprintf(path, sizeof(path), "%s/%s", shared, entry->d_name);
+
+        struct stat st;
+        if (!stat(path, &st) && S_ISREG(st.st_mode))
+        {
+            tracker_update(entry->d_name, 0, (long long)st.st_size);
+            sent++;
+        }
+    }
+
+    closedir(d);
+    return sent;
+}
+
+// Every refresh period: refresh our tracker entries so the tracker keeps us
+// listed, and restart any unfinished download that stopped.
 static void *heartbeat(void *unused)
 {
     (void)unused;
@@ -1536,66 +1603,8 @@ static void *heartbeat(void *unused)
     while (1)
     {
         sleep((unsigned)refresh_seconds);
-
-        // Incomplete files that aren't downloading right now
         resume_unfinished("still incomplete:");
-
-        // Partial files: re-announce what we have (keeps the entry fresh)
-        struct
-        {
-            char name[160];
-            long long have;
-        } partial[MAX_DOWNLOADS];
-        int np = 0;
-
-        pthread_mutex_lock(&dl_lock);
-        for (int i = 0; i < MAX_DOWNLOADS; ++i)
-        {
-            if (downloads[i].used && downloads[i].nseg)
-            {
-                snprintf(partial[np].name, sizeof(partial[np].name), "%s",
-                         downloads[i].name);
-                partial[np].have = prefix_bytes(&downloads[i]);
-                np++;
-            }
-        }
-        pthread_mutex_unlock(&dl_lock);
-
-        for (int i = 0; i < np; ++i)
-            if (partial[i].have > 0)
-                tracker_update(partial[i].name, 0, partial[i].have);
-
-        // Complete files in the shared folder
-        DIR *d = opendir(shared);
-
-        if (!d)
-            continue;
-
-        struct dirent *entry;
-
-        while ((entry = readdir(d)))
-        {
-            // hidden files such as .gitkeep are not shared
-            if (entry->d_name[0] == '.' || !good_name(entry->d_name))
-                continue;
-
-            // A cached tracker file means it's still downloading; its size
-            // on disk is pre-allocated, so it isn't announced as complete
-            char cache_path[256];
-            snprintf(cache_path, sizeof(cache_path),
-                     "cache/%s.track", entry->d_name);
-            if (!access(cache_path, F_OK))
-                continue;
-
-            char path[512];
-            snprintf(path, sizeof(path), "%s/%s", shared, entry->d_name);
-
-            struct stat st;
-            if (!stat(path, &st) && S_ISREG(st.st_mode))
-                tracker_update(entry->d_name, 0, (long long)st.st_size);
-        }
-
-        closedir(d);
+        announce_files(NULL);
     }
 
     return NULL;
@@ -1766,6 +1775,7 @@ static void print_help(void)
     printf("Commands (angle brackets optional):\n"
            "  REQ LIST                       list tracker files\n"
            "  GET FILE.track                 get tracker file, then download FILE\n"
+           "  UPDATE [FILE]                  tell the tracker what this peer has\n"
            "  createtracker FILE SIZE DESC MD5 IP PORT   send as typed\n"
            "  updatetracker FILE START END IP PORT        send as typed\n"
            "  share FILE [description]       createtracker for a file in %s/\n"
@@ -1809,6 +1819,27 @@ static void update_usage(void)
     closedir(dir);
 }
 
+// UPDATE [FILE]: send updatetracker with the byte range, IP and port filled
+// in, for one file or for everything this peer has
+static void command_update(const char *requested)
+{
+    char name[160];
+    snprintf(name, sizeof(name), "%s", requested);
+
+    // accept FILE.track too, like GET
+    size_t n = strlen(name);
+    if (n > 6 && !strcmp(name + n - 6, ".track"))
+        name[n - 6] = 0;
+
+    if (announce_files(*name ? name : NULL) == 0)
+    {
+        if (*name)
+            say_err("nothing to update: this peer does not have %s\n", name);
+        else
+            say_err("nothing to update: this peer has no files yet\n");
+    }
+}
+
 // Run one typed command. Returns 1 when the user asked to quit.
 static int handle_command(char *line)
 {
@@ -1847,6 +1878,14 @@ static int handle_command(char *line)
     else if (count == 1 && !strcmp(word, "updatetracker"))
     {
         update_usage();
+    }
+    else if (!strcasecmp(word, "UPDATE") && count <= 2)
+    {
+        command_update(arg1);
+    }
+    else if (!strcasecmp(word, "UPDATE"))
+    {
+        say("usage: UPDATE [FILE], or updatetracker FILE START END IP PORT\n");
     }
     else if (count == 1 && !strcmp(word, "createtracker"))
     {

@@ -122,6 +122,7 @@ run_peer() {
     for f in "$SMALL_FILE" "$LARGE_FILE" "$MEDIUM_FILE"; do
         [[ "$f" == "$file" ]] || echo "  GET $f.track"
     done
+    echo "  UPDATE $file"
     echo "  updatetracker $file 0 $size $me $port"
     echo
     exec ./peer

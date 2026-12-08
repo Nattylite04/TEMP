@@ -81,17 +81,17 @@ p("CS4390 P2P file sharing project: one tracker and three peers, each on its own
   "with commands typed live. The main setup uses four UTD CS Linux servers, all controlled from one laptop.")
 table([
     ["Window", "Server", "Role", "Starts with", "Command (tracker first)"],
-    ["1", "csa-linux04", "Tracker, port 3490", "no files", c("bash run_live_demo.sh tracker")],
-    ["2", "csa-linux01", "Peer1, port 5001", "notes_small.txt (50 KB)", c("bash run_live_demo.sh peer 1 &lt;T_IP&gt;")],
-    ["3", "csa-linux02", "Peer2, port 5002", "video_large.bin (4.5 MB)", c("bash run_live_demo.sh peer 2 &lt;T_IP&gt;")],
+    ["1", "csa-linux01", "Tracker, port 3490", "no files", c("bash run_live_demo.sh tracker")],
+    ["2", "csa-linux02", "Peer1, port 5001", "notes_small.txt (50 KB)", c("bash run_live_demo.sh peer 1 &lt;T_IP&gt;")],
+    ["3", "csa-linux04 or laptop", "Peer2, port 5002", "video_large.bin (4.5 MB)", c("bash run_live_demo.sh peer 2 &lt;T_IP&gt;")],
     ["4", "csa-linux03", "Peer3, port 5003", "photo_medium.bin (1 MB)", c("bash run_live_demo.sh peer 3 &lt;T_IP&gt;")],
 ], [.1, .14, .16, .2, .4])
 p("<b>&lt;T_IP&gt;</b> is the tracker machine's address, which the tracker prints when it starts. Use the same "
   "value on every peer. Any four different CS servers will do; the numbers above are examples.")
 note("<b>Four different machines are required.</b> Two windows logged in to the same server count as one "
      "machine. Do not use " + c("make demo") + " in class: it runs 13 peers on one or two machines.")
-p("The tracker can also run on your laptop, as long as the servers can reach it (section 6). "
-  "To use four laptops instead of the servers, do section 6 on each one, then continue from section 3.")
+p("One role can run on your laptop instead of a server, as long as the servers can reach it (section 7). "
+  "To use four laptops instead of the servers, do section 7 on each one, then continue from section 3.")
 
 H1("1. Before demo day: get the code onto the servers")
 p("Log in to one server (off campus, connect to the UTD VPN first) and run:")
@@ -119,9 +119,9 @@ H1("2. Open four windows")
 p("On the laptop, press the Windows key, type " + c("cmd") + ", press Enter, and repeat until four windows are open. "
   "Log in to a <b>different</b> server in each, with your NetID and password:")
 block("""
-ssh <netid>@csa-linux04.utdallas.edu      (window 1, tracker)
-ssh <netid>@csa-linux01.utdallas.edu      (window 2, Peer1)
-ssh <netid>@csa-linux02.utdallas.edu      (window 3, Peer2)
+ssh <netid>@csa-linux01.utdallas.edu      (window 1, tracker)
+ssh <netid>@csa-linux02.utdallas.edu      (window 2, Peer1)
+ssh <netid>@csa-linux04.utdallas.edu      (window 3, Peer2)
 ssh <netid>@csa-linux03.utdallas.edu      (window 4, Peer3)
 """)
 p("The prompt shows the server name; check that all four differ. If a server does not answer, try another number. "
@@ -146,13 +146,19 @@ table([
 p("Example of " + c("peers") + " in the tracker window:")
 block("""
 Peer      Address                First connected  Last request
-Peer1     10.182.62.11:5001      18:40:12         18:40:12 (31 s ago)
-Peer2     10.182.62.12:5002      18:40:20         18:40:20 (23 s ago)
+Peer1     10.182.62.12:5001      18:40:12         18:40:12 (31 s ago)
+Peer2     10.182.62.14:5002      18:40:20         18:40:20 (23 s ago)
 Peer3     10.182.62.13:5003      18:40:29         18:40:29 (14 s ago)
 """)
 note("<b>These start commands reset the demo.</b> They delete old tracker files and old downloads of the "
      "three demo files. After practicing, stop everything (Ctrl-C) and repeat the steps, tracker first. "
      "Otherwise GET answers \"already have\" because the file was downloaded earlier.")
+H2("Script or ./peer?")
+p("The script writes the settings, clears old files, registers the peer's file, and then starts the same "
+  + c("./tracker") + " or " + c("./peer") + ". Use the script to set up. Use " + c("./tracker") + " (in the project folder) or "
+  + c("./peer") + " (inside " + c("peer1") + ", " + c("peer2") + " or " + c("peer3") + ") to restart without a reset. "
+  "A peer started with " + c("./peer") + " uses the last tracker address it was given and stays silent until you type a "
+  "command, so test it with " + c("REQ LIST") + ".")
 
 add(PageBreak())
 H1("4. The five minutes")
@@ -170,22 +176,23 @@ table([
      "Run it after Peer3 finishes. The segments come from <b>Peer3's</b> address, because the peer with "
      "the newest timestamp is chosen. A downloader has become a source."],
     ["Peer2", c("GET notes_small.txt.track"), "A quick download in the other direction."],
-    ["Any peer", "its own " + c("updatetracker") + " line",
-     "The reply is \"updatetracker FILE succ\", and the tracker window shows the request."],
+    ["Peer1", c("UPDATE notes_small.txt"),
+     "Sends updatetracker with the byte range, IP and port filled in. It ends in \"succ\", and the tracker window "
+     "shows the request."],
 ], [.12, .34, .54])
 H2("If the TA picks the command")
 table([
     ["Command", "Notes"],
     [c("REQ LIST"), "Lists the tracker's files."],
     [c("GET FILE.track"), "Gets the tracker file, then downloads FILE. Example: " + c("GET photo_medium.bin.track")],
+    [c("UPDATE FILE") + " or " + c("UPDATE"),
+     "Tells the tracker what this peer has of one file, or of all its files. Example: " + c("UPDATE notes_small.txt")],
     [c("updatetracker FILE START END IP PORT"),
-     "Replace all five words with real values. Each peer prints its own line, ready to use, under \"ready to type\" "
-     "when it starts. Example for Peer3:<br/>" + c("updatetracker photo_medium.bin 0 1048576 &lt;Peer3's IP&gt; 5003")
-     + "<br/>Forgot the line? Type " + c("updatetracker") + " alone to see an example for this peer. " + c("UPDATE")
-     + " is not a command."],
+     "The same message typed in full, with real values. Type " + c("updatetracker") + " alone to see a correct "
+     "line for that peer."],
     [c("share FILE description"),
      "Sends createtracker for a file in this peer's shared folder, with the size and MD5 filled in."],
-    [c("clear"), "Empties the window, in the tracker and in peers. Nothing is stopped or deleted."],
+    [c("clear"), "Empties any tracker or peer window. Nothing is stopped."],
     [c("peers"), "Tracker window only. A peer connects just for the length of each request, so the tracker cannot "
      "show one leaving; its \"Last request\" time stops changing."],
 ], [.38, .62])
@@ -194,13 +201,89 @@ note("<b>Keep the windows safe.</b> Clicking inside a Windows command window pau
      "Wi-Fi or letting the laptop sleep ends that login and what runs in it, so plug in and turn sleep off.")
 
 add(PageBreak())
-H1("5. If something goes wrong")
+H1("5. Use cases to practice")
+p("Each one shows a feature of the project. Start from a fresh section 3 unless it says otherwise. The output is shortened, "
+  "and your IPs will differ: here the tracker is 10.0.0.11, Peer1 is 10.0.0.12, Peer2 is 10.0.0.13 and Peer3 is 10.0.0.14.")
+
+H2("A. Find and download a file")
+p("<b>On Peer3:</b> " + c("REQ LIST") + ", then " + c("GET video_large.bin.track") + ". <b>Shows:</b> the tracker protocol, "
+  "segments, threads and the MD5 check.")
+block("""
+Peer3: video_large.bin.track received, MD5 ok; 1 peer sharing this file
+Peer3: video_large.bin is 4718592 bytes: 9 segments, 4 threads
+Peer3: downloading 0 to 524288 bytes of video_large.bin from 10.0.0.13 5002 (1/9)
+...
+Peer3: File video_large.bin download complete (4718592 bytes); MD5 match a04db185...
+""")
+H2("B. A downloader becomes a source")
+p("<b>After A, on Peer1:</b> " + c("GET video_large.bin.track") + ". <b>Shows:</b> peers share what they download. "
+  "Peer1 chooses Peer3, which has the newest timestamp, and Peer3's window says so:")
+block("""
+Peer1: downloading 0 to 524288 bytes of video_large.bin from 10.0.0.14 5003 (1/9)
+Peer3: sending video_large.bin to 10.0.0.12
+""")
+H2("C. A peer disappears")
+p("<b>After A,</b> type " + c("quit") + " on Peer3. <b>Then on Peer1:</b> " + c("GET video_large.bin.track") + ". "
+  "<b>Shows:</b> failed connections are handled. Peer1 tries Peer3, finds it gone, and gets everything from Peer2.")
+block("""
+Peer1: cannot connect to 10.0.0.14 5003 (peer gone); using other peers
+Peer1: downloading 1048576 to 1572864 bytes of video_large.bin from 10.0.0.13 5002 (3/9)
+""")
+H2("D. Continue after a crash")
+p("<b>On Peer3:</b> " + c("GET video_large.bin.track") + ". As soon as the first " + c("updatetracker") + " line appears, press Ctrl-C. "
+  "Restart with " + c("cd ~/ProjectComplete/peer3 &amp;&amp; ./peer") + " (not the script, which would reset it). "
+  "<b>Shows:</b> only the missing segments are downloaded.")
+block("""
+Peer3: found unfinished download video_large.bin; fetching the missing parts
+Peer3: resuming video_large.bin: 4 of 9 segments already downloaded
+""")
+H2("E. Share a new file")
+p("<b>In a second window on Peer1's machine:</b>")
+block("echo hello > ~/ProjectComplete/peer1/shared/hello.txt")
+p("<b>On Peer1:</b> " + c("share hello.txt Test file") + ". <b>On Peer3:</b> " + c("GET hello.txt.track") + ". "
+  "<b>Shows:</b> createtracker with a file made on the spot.")
+block("""
+Peer1: createtracker hello.txt 6 Test_file b1946ac92492d2347c6235b4d2611184 10.0.0.12 5001
+Peer1: <createtracker succ>
+Peer3: File hello.txt download complete (6 bytes); MD5 match b1946ac92492d2347c6235b4d2611184
+""")
+p("The script does not remove this file. Afterwards, delete " + c("hello.txt") + " from the shared folders of Peer1 and Peer3.")
+H2("F. Update the tracker by hand")
+p("<b>On Peer1:</b> " + c("UPDATE notes_small.txt") + ". To type the full message instead, enter " + c("updatetracker")
+  + " alone to see a correct line for that peer, then type that line. "
+  "<b>Shows:</b> the manual command, its reply, and the new time in " + c("peers") + ".")
+block("""
+Peer1: updatetracker notes_small.txt 0 51200 10.0.0.12 5001 -> succ
+""")
+H2("G. Mistakes get the replies the spec asks for")
+table([
+    ["Type", "Reply", "Meaning"],
+    [c("updatetracker nofile.txt 0 100 &lt;this peer's IP&gt; &lt;port&gt;"), c("&lt;updatetracker nofile.txt ferr&gt;"), "No such tracker file"],
+    [c("updatetracker FILE START END IP PORT"), c("&lt;updatetracker FILE fail&gt;"), "The values are not valid"],
+    [c("share") + " a file that is already registered", c("&lt;createtracker ferr&gt;"),
+     "Already exists, so the peer is added as another source instead"],
+    [c("GET nofile.track"), "tracker has no nofile.track", "No such tracker file"],
+    [c("GET") + " a file this peer has", "already have ...; nothing to download", "Not downloaded twice"],
+], [.4, .33, .27])
+H2("H. The 1024-byte limit")
+p("<b>In a second window on any of the machines,</b> ask Peer1 for 2048 bytes. Type this on one line:")
+block("""
+bash -c 'exec 3<>/dev/tcp/<Peer1 IP>/5001; echo "<GET notes_small.txt 0 2048>" >&3; cat <&3'
+""")
+p("It answers " + c("&lt;GET invalid&gt;") + ", and Peer1's window says it rejected the request. <b>Shows:</b> the chunk limit is enforced.")
+
+add(PageBreak())
+H1("6. If something goes wrong")
 table([
     ["Symptom", "Fix"],
     ["Two peers show the same IP", "Two windows are on the same server. Stop everything, log in to a different server in one of them, "
      "and repeat section 3."],
-    ["\"cannot reach the tracker\"", "Start the tracker first and check &lt;T_IP&gt;. If the tracker is on a laptop, check section 6."],
-    ["check: \"PeerN cannot be reached\"", "Is that peer still running? If so, try another server for it (on a laptop, do 6.3). If the "
+    ["./peer starts but does not show in " + c("peers"), "It contacts the tracker only when you type a command. Try " + c("REQ LIST") + "."],
+    ["REQ LIST shows no files, or files that are not yours", "The peer is using the wrong tracker: an extra one of yours, or another group's on a shared "
+     "server. Run only one tracker, and start every peer with the script and the same &lt;T_IP&gt;."],
+    ["\"Missing/invalid ... cfg\"", c("./peer") + " was started in the wrong folder. Go into " + c("peer1") + ", " + c("peer2") + " or " + c("peer3") + " first."],
+    ["\"cannot reach the tracker\"", "Start the tracker first and check &lt;T_IP&gt;. If the tracker is on a laptop, check section 7."],
+    ["check: \"PeerN cannot be reached\"", "Is that peer still running? If so, try another server for it (on a laptop, do 7.3). If the "
      "address shown is wrong, restart it with " + c("ADVERTISE_IP=&lt;its IP&gt;") + " in front of the command."],
     ["check: \"not registered\"", "That peer has not started, or the tracker was reset after it did. Start the peer again."],
     ["\"the tracker has a different ...\"", "Two machines used the same peer number, or a machine was swapped. Fix the "
@@ -215,10 +298,11 @@ table([
      "The peers can stay open. The " + c("peers") + " list starts empty and fills as they send requests."],
 ], [.34, .66])
 
-H1("6. Using a laptop as one of the machines")
+add(PageBreak())
+H1("7. Using a laptop as one of the machines")
 p("Only needed if the tracker or a peer runs on a laptop instead of a CS server. In these steps, the project is in "
   + c("~/ProjectComplete") + "; use your own path if it is somewhere else.")
-H2("6.1 Install and build (Ubuntu, or Ubuntu in WSL)")
+H2("7.1 Install and build (Ubuntu, or Ubuntu in WSL)")
 block("""
 sudo apt update
 sudo apt install -y build-essential libssl-dev git
@@ -227,15 +311,15 @@ git clone https://github.com/Nattylite04/TEMP.git ProjectComplete
 cd ProjectComplete
 make
 """)
-p("On Ubuntu without Windows, skip to 6.4; if its firewall is on, run " + c("sudo ufw allow 3490,5001:5003/tcp") + ".")
-H2("6.2 Turn on mirrored networking (Windows 11, 22H2 or newer)")
+p("On Ubuntu without Windows, skip to 7.4; if its firewall is on, run " + c("sudo ufw allow 3490,5001:5003/tcp") + ".")
+H2("7.2 Turn on mirrored networking (Windows 11, 22H2 or newer)")
 p("In Notepad, save this as " + c("C:\\Users\\&lt;you&gt;\\.wslconfig") + ". Choose \"All files\" so it is "
-  "not saved as .txt. On Windows 10, see 6.5.")
+  "not saved as .txt. On Windows 10, see 7.5.")
 block("""
 [wsl2]
 networkingMode=mirrored
 """)
-H2("6.3 Restart WSL and open the ports (PowerShell as Administrator)")
+H2("7.3 Restart WSL and open the ports (PowerShell as Administrator)")
 block("""
 wsl --shutdown
 New-NetFirewallRule -DisplayName "CS4390 P2P" -Direction Inbound -Protocol TCP `
@@ -243,14 +327,14 @@ New-NetFirewallRule -DisplayName "CS4390 P2P" -Direction Inbound -Protocol TCP `
 Set-NetFirewallHyperVVMSetting -Name '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' `
     -DefaultInboundAction Allow
 """)
-H2("6.4 Check the address")
+H2("7.4 Check the address")
 p("Run " + c("hostname -I") + " in Ubuntu. It must match the Wi-Fi IPv4 address that " + c("ipconfig") + " shows in Windows; "
   "if not, mirrored mode is off. The address can change when you join a network, so check it again on demo day.")
 p("<b>With CS servers:</b> keep the laptop on the campus network. The servers cannot reach a laptop that is on a phone hotspot. "
   "<b>With four laptops and no servers:</b> CometNet may block them from each other, so join all four to one phone hotspot. "
   "iPhone hotspot addresses look like 172.20.10.3.")
-H2("6.5 Windows 10 (no mirrored mode)")
-p("Skip 6.2 and forward the ports into WSL instead. " + c("hostname -I") + " in Ubuntu shows &lt;WSL_IP&gt;. "
+H2("7.5 Windows 10 (no mirrored mode)")
+p("Skip 7.2 and forward the ports into WSL instead. " + c("hostname -I") + " in Ubuntu shows &lt;WSL_IP&gt;. "
   "In PowerShell as Administrator:")
 block("""
 foreach ($p in 3490,5001,5002,5003) {
@@ -263,12 +347,12 @@ New-NetFirewallRule -DisplayName "CS4390 P2P" -Direction Inbound -Protocol TCP `
 p("This laptop's address is then the Wi-Fi IPv4 address from " + c("ipconfig") + ". A peer must be told to use it: "
   + c("ADVERTISE_IP=&lt;Wi-Fi IP&gt; bash run_live_demo.sh peer N &lt;T_IP&gt;") + ". &lt;WSL_IP&gt; can change when WSL restarts; "
   "if it does, run " + c("netsh interface portproxy reset") + " and add the ports again.")
-H2("6.6 After the demo: undo the Windows changes (PowerShell as Administrator)")
+H2("7.6 After the demo: undo the Windows changes (PowerShell as Administrator)")
 block("""
 Remove-NetFirewallRule -DisplayName "CS4390 P2P"
 Set-NetFirewallHyperVVMSetting -Name '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' `
     -DefaultInboundAction NotConfigured
-netsh interface portproxy reset      # only if you used 6.5
+netsh interface portproxy reset      # only if you used 7.5
 """)
 p("Then delete the lines you added to " + c(".wslconfig") + " and run " + c("wsl --shutdown") + ".")
 
